@@ -10,7 +10,7 @@ window.makeStore = (cfg) => {
     const then = p => p.then(r => { ping(); return r; });
     return { live, create: (n, c) => rpc('create', { p_name: n, p_course: c }),
       join: (c, n, h) => then(rpc('join', { p_code: c, p_name: n, p_hcp: h })),
-      save: m => then(rpc('save', { p_id: m.id, p_secret: m.secret, p_scores: m.scores, p_horn: m.horn, p_hcp: m.hcp })),
+      save: m => then(rpc('save', { p_id: m.id, p_secret: m.secret, p_scores: m.scores, p_horn: m.horn, p_hcp: m.hcp, p_stats: m.stats || {} })),
       leave: m => then(rpc('leave', { p_id: m.id, p_secret: m.secret })),
       horn: (m, to) => then(rpc('horn', { p_id: m.id, p_secret: m.secret, p_to: to })),
       fix: (m, hole, x, y) => then(rpc('fix', { p_id: m.id, p_secret: m.secret, p_hole: hole, p_x: x, p_y: y })),
@@ -27,12 +27,12 @@ window.makeStore = (cfg) => {
     const scores = {}, holes = COURSES.list[r.course].holes;
     holes.slice(0, [7, 9, 6, 8][i]).forEach(h => { const k = Math.sin((i + 2) * 12.9 + h.n * 78.2) * 43758.5, u = k - Math.floor(k);
       const g = h.par + Scoring.shots(hcp, h.si) + Math.round(skill + (u - .5) * 3.6); scores[h.n] = g > h.par + 4 ? 0 : Math.max(2, g); });
-    r.players.push({ id: 'bot' + i + r.code, secret: '', name, hcp, scores, horn: true });
+    r.players.push({ id: 'bot' + i + r.code, secret: '', name, hcp, scores, horn: true, stats: { tree: [4, 1, 2, 6][i], bunker: [2, 1, 3, 3][i] } });
   });
   return { live,
     async create(n, c) { const s = get(), code = 'DEMO' + (s.n++); s.rounds[code] = { code, name: n || 'Swindle', course: c, players: [], horns: [], fixes: [] }; addBots(s.rounds[code]); put(); return code; },
-    async join(c, name, hcp) { const r = get().rounds[c]; if (!r) throw err('NO_ROUND'); const p = { id: 'me' + get().n++, secret: 'x', name, hcp, scores: {}, horn: false }; r.players.push(p); put(); return { id: p.id, secret: 'x' }; },
-    async save(m) { const [, p] = find(m.id); Object.assign(p, { scores: { ...m.scores }, horn: m.horn, hcp: m.hcp }); put(); },
+    async join(c, name, hcp) { const r = get().rounds[c]; if (!r) throw err('NO_ROUND'); const p = { id: 'me' + get().n++, secret: 'x', name, hcp, scores: {}, horn: false, stats: {} }; r.players.push(p); put(); return { id: p.id, secret: 'x' }; },
+    async save(m) { const [, p] = find(m.id); Object.assign(p, { scores: { ...m.scores }, horn: m.horn, hcp: m.hcp, stats: { ...m.stats } }); put(); },
     async leave(m) { const [r, p] = find(m.id); r.players.splice(r.players.indexOf(p), 1); put(); },
     async horn(m, to) { const [r] = find(m.id); const t = r.players.find(p => p.id === to);
       if (!t.horn) throw err('HORN_OFF'); if (r.horns.filter(h => h.from === m.id).length >= 3) throw err('NO_HORNS');

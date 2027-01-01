@@ -49,7 +49,7 @@ window.HoleMap = class {
       s += `<image href="https://api.mapbox.com/v4/mapbox.satellite/${z}/${x}/${y}@2x.jpg80?access_token=${encodeURIComponent(this.token)}" x="${a[0]}" y="${-a[1]}" width="${b[0] - a[0] + .3}" height="${a[1] - b[1] + .3}" preserveAspectRatio="none"/>`; }
     return s;
   }
-  draw({ hole, holes, me, target, movable, trail }) {
+  draw({ hole, me, target, movable, trail }) {
     Object.assign(this, { me, movable });
     const W = this.box.clientWidth, H = this.box.clientHeight; if (!W || !H) return;
     const g = hole.green, G = [g.x, g.y], T = hole.line[0];
@@ -63,8 +63,8 @@ window.HoleMap = class {
     const poly = l => l.map(p => `${p[0].toFixed(1)},${(-p[1]).toFixed(1)}`).join(' ');
     const mid = [this.cx * c + this.cy * s, this.cx * s - this.cy * c];
     const ell = (h, cls) => `<ellipse cx="${h.green.x}" cy="${-h.green.y}" rx="${h.green.a}" ry="${h.green.b}" transform="rotate(${-h.green.t} ${h.green.x} ${-h.green.y})" class="${cls}"/>`;
-    const art = () => holes.map(h => `<polyline points="${poly(h.line.length > 2 ? h.line.slice(0) : h.line)}" class="fw ${h === hole ? 'on' : ''}" style="stroke-width:${h.par === 3 ? 12 : 34}"/>`).join('') +
-      holes.map(h => ell(h, 'apron') + ell(h, 'gr') + `<circle cx="${h.line[0][0]}" cy="${-h.line[0][1]}" r="5" class="teebox"/>` +
+    const art = () => [hole].map(h => `<polyline points="${poly(h.line)}" class="rough"/>` + (h.par === 3 ? '' : `<polyline points="${poly(h.line)}" class="fw"/>`)).join('') +
+      [hole].map(h => ell(h, 'apron') + ell(h, 'gr') + `<rect x="${h.line[0][0] - 4}" y="${-h.line[0][1] - 5}" width="8" height="10" rx="1" transform="rotate(${-deg} ${h.line[0][0]} ${-h.line[0][1]})" class="teebox"/>` +
         h.hazards.map(([k, x, y]) => k === 'bunker' ? `<ellipse cx="${x}" cy="${-y}" rx="7" ry="5" class="bunker"/>` : `<ellipse cx="${x}" cy="${-y}" rx="${k === 'water' ? 28 : 16}" ry="${k === 'water' ? 11 : 3}" transform="rotate(-25 ${x} ${-y})" class="water"/>`).join('')).join('');
     const dot = (p, r, cls) => `<circle cx="${p[0]}" cy="${-p[1]}" r="${r * u}" class="${cls}"/>`;
     const tag = (p, t, dx = 14) => { const [a, b] = R(p); return `<g transform="translate(${a + dx * u} ${b}) scale(${u})" class="tag"><rect x="0" y="-13" width="${t.length * 10 + 14}" height="26" rx="13"/><text x="7" y="5.5">${t}</text></g>`; };
@@ -75,6 +75,6 @@ window.HoleMap = class {
       <g transform="rotate(${deg})">${this.token ? this.tiles(hw, hh, mid) + ell(hole, 'ring') : art()}
       ${path.length ? `<polyline points="${poly(path)}" class="aim" style="stroke-width:${2.5 * u};stroke-dasharray:${7 * u} ${5 * u}"/>` : ''}
       ${target ? dot(target, 9, 'target') + dot(target, 2, 'pip') : ''}${me ? dot(me, 17, 'halo') + dot(me, 8, 'me') : ''}</g>
-      <g transform="translate(${fl[0]} ${fl[1]}) scale(${u})"><path d="M0 0V-34" class="pole"/><path d="M0 -34L20 -27L0 -20Z" class="flag"/></g>${over}</svg>`;
+      <g transform="translate(${fl[0]} ${fl[1]}) scale(${u})"><path d="M0 0V-26" class="pole"/><path d="M0 -26L14 -21L0 -16Z" class="flag"/></g>${over}</svg>`;
   }
 };

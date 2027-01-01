@@ -51,5 +51,16 @@ window.Scoring = (() => {
     }
     return res ? { ...res, thru, over: true } : { up, thru, left: 18 - thru, over: thru === 18 };
   }
-  return { shots, points, net, card, board, skins, twos, match, played };
+  // World Handicap System sums, as England Golf has used them since April 2024.
+  const courseHcp = (index, cr, slope, par) => index * slope / 113 + (cr - par);
+  const round = n => Math.sign(n) * Math.round(Math.abs(n) + 1e-9) || 0;
+  const playing = (index, cr, slope, par, pct) => Math.floor(courseHcp(index, cr, slope, par) * pct / 100 + .5 + 1e-9);
+  const diff = (adjusted, cr, slope) => round((adjusted - cr) * 113 / slope * 10) / 10;
+  // How many of your best rounds count, and the adjustment, for 3 to 20 rounds (Rule 5.2a).
+  const COUNT = { 3: [1, -2], 4: [1, -1], 5: [1, 0], 6: [2, -1], 7: [2, 0], 8: [2, 0], 9: [3, 0], 10: [3, 0], 11: [3, 0], 12: [4, 0], 13: [4, 0], 14: [4, 0], 15: [5, 0], 16: [5, 0], 17: [6, 0], 18: [6, 0], 19: [7, 0], 20: [8, 0] };
+  function index(diffs) { const d = diffs.slice(-20), c = COUNT[d.length]; if (!c) return null;
+    const best = [...d].sort((a, b) => a - b).slice(0, c[0]); return Math.min(54, round((best.reduce((a, b) => a + b, 0) / c[0] + c[1]) * 10) / 10); }
+  // Gross score with each hole capped at net double bogey; a picked-up hole counts as the cap.
+  const adjusted = (p, holes) => holes.reduce((t, h) => { const cap = h.par + 2 + shots(p.hcp, h.si), g = p.scores[h.n]; return t + (g ? Math.min(g, cap) : cap); }, 0);
+  return { courseHcp, playing, diff, index, adjusted, shots, points, net, card, board, skins, twos, match, played };
 })();

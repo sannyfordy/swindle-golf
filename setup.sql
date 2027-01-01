@@ -8,7 +8,8 @@ create table public.golf_players (
   id uuid primary key default gen_random_uuid(), secret uuid not null default gen_random_uuid(),
   round_code text not null references public.golf_rounds on delete cascade,
   name text not null, hcp int not null check (hcp between -8 and 54),
-  scores jsonb not null default '{}', horn boolean not null default false, joined_at timestamptz not null default now());
+  scores jsonb not null default '{}', horn boolean not null default false,
+  stats jsonb not null default '{}', joined_at timestamptz not null default now());
 create table public.golf_horns (
   id bigint generated always as identity primary key, round_code text not null references public.golf_rounds on delete cascade,
   from_id uuid not null references public.golf_players on delete cascade,
@@ -50,13 +51,16 @@ begin
   return json_build_object('id', r.id, 'secret', r.secret);
 end $$;
 
-create function public.golf_save(p_id uuid, p_secret uuid, p_scores jsonb, p_horn boolean, p_hcp int) returns void
+create function public.golf_save(p_id uuid, p_secret uuid, p_scores jsonb, p_horn boolean, p_hcp int, p_stats jsonb default null) returns void
 language plpgsql security definer set search_path = '' as $$
 begin
   if jsonb_typeof(p_scores) <> 'object' or exists (
     select 1 from jsonb_each(p_scores) e where e.key !~ '^([1-9]|1[0-8])$' or e.value::text !~ '^(0|[1-9]|1[0-9]|20)$')
   then raise exception 'SCORES'; end if;
-  update public.golf_players set scores = p_scores, horn = p_horn, hcp = p_hcp where id = p_id and secret = p_secret;
+  if p_stats is not null and (jsonb_typeof(p_stats) <> 'object' or exists (
+    select 1 from jsonb_each(p_stats) e where e.key not in ('tree','bunker') or e.value::text !~ '^[0-9]{1,2}$'))
+  then raise exception 'SCORES'; end if;
+  update public.golf_players set scores = p_scores, horn = p_horn, hcp = p_hcp, stats = coalesce(p_stats, stats) where id = p_id and secret = p_secret;
   if not found then raise exception 'NOT_YOU'; end if;
 end $$;
 
@@ -92,7 +96,7 @@ end $$;
 create function public.golf_state(p_code text) returns json
 language sql stable security definer set search_path = '' as $$
   select json_build_object('code', r.code, 'name', r.name, 'course', r.course,
-    'players', coalesce((select json_agg(json_build_object('id', p.id, 'name', p.name, 'hcp', p.hcp, 'scores', p.scores, 'horn', p.horn) order by p.joined_at)
+    'players', coalesce((select json_agg(json_build_object('id', p.id, 'name', p.name, 'hcp', p.hcp, 'scores', p.scores, 'horn', p.horn, 'stats', p.stats) order by p.joined_at)
       from public.golf_players p where p.round_code = r.code), '[]'::json),
     'horns', coalesce((select json_agg(json_build_object('id', h.id, 'from', h.from_id, 'to', h.to_id, 'age', extract(epoch from now() - h.at)::int) order by h.id)
       from public.golf_horns h where h.round_code = r.code), '[]'::json),

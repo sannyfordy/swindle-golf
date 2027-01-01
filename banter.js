@@ -20,7 +20,20 @@ window.Banter = (() => {
     birdie: ["Birdie for {n} on the {h}! Handicap review pending.", "{n} birdies the {h}. Cut them. Cut them now."],
     eagle: ["{n} with {g} on the {h}. Drinks are on {n}.", "{g} on the {h} for {n}. Who is this and what have they done with {n}?"],
     big: ["Four points for {n} on the {h}. Bandit alert.", "{n} has robbed the {h}. Off {c}, apparently."],
+    tree: ["{n} has found timber. That's {k} today.", "{n} 1, woodland {k}.", "Tree trouble for {n}. Trees are 90% air, apparently.", "{n} is conducting a tree survey. {k} inspected so far."],
+    bunker: ["{n} is at the beach. Visit number {k}.", "{n} has gone in the sand. Bucket and spade are on their way.", "Bunker for {n}. See you in three shots."],
     horned: ["{n} has been horned by {f}.", "{f} lets one off at {n}. Classy as ever."]
+  };
+  const CLUB = {
+    driver: ["Driver. Warn the next fairway.", "Driver, because sensible was never on the cards."],
+    wood: ["Off the deck? You brave, brave soul.", "{c}. Thin it low and call it a stinger."],
+    hybrid: ["Hybrid. Half wood, half iron, all hope.", "The rescue club. It has a lot to rescue."],
+    long: ["{c}. That thing's only ever come out for cleaning.", "{c}. Ambitious. We'll get the search party ready."],
+    mid: ["{c}. Says {d} in the bag. Said by who?", "{c}. Flush it and nobody will believe you.", "{d} with a {c}. Once. Downwind. In 2014."],
+    short: ["{c}. No excuses from here. You'll find one.", "{c}. Even you can hit this. Probably."],
+    wedge: ["{c}. Hit the ball first this time, then the planet.", "{c}. Try not to send it over the back.", "{c}. Skull it and we all go home."],
+    far: ["Nothing in your bag reaches. {c}, then another, then another.", "{y} to go and {d} is your best. Get comfortable."],
+    chip: ["Too close for a full one. Chip it, and no, not with the putter. All right, with the putter."]
   };
   const pub = {
     carry: ["Not a chance in hell. {y} over the {z} and you're off {c}.", "{y} to carry the {z}. Put the bloody driver away."],
@@ -40,5 +53,7 @@ window.Banter = (() => {
     const kind = g === 0 ? 'blob' : d <= -2 ? 'eagle' : d === -1 ? 'birdie' : pts >= 4 ? 'big' : d === 0 ? 'par' : d >= 4 ? 'bad' : d === 1 ? 'bogey' : null;
     return kind && say(kind, p.id + hole.n + g, { n: p.name, h: ord(hole.n), g, c: p.hcp }, level);
   }
-  return { say, score, ord };
+  const family = c => c === 'Driver' ? 'driver' : /wood/.test(c) ? 'wood' : /ybrid/.test(c) ? 'hybrid' : /wedge/.test(c) ? 'wedge' : /[2345] iron/.test(c) ? 'long' : /[67] iron/.test(c) ? 'mid' : 'short';
+  const club = (kind, key, v) => { const l = CLUB[kind === 'club' ? family(v.c) : kind]; return l[hash('club' + key) % l.length].replace(/\{(\w)\}/g, (_, k) => v[k] ?? ''); };
+  return { say, score, ord, club };
 })();
