@@ -28,17 +28,21 @@ window.Geo = (() => {
 window.HoleMap = class {
   constructor(box, token, onTarget, onMe) {
     this.box = box; this.token = token; this.onTarget = onTarget; this.onMe = onMe; this.zoom = false;
-    box.addEventListener('pointerdown', e => { if (e.target.closest('button')) return; const p = this.pick(e);
+    box.addEventListener('pointerdown', e => { if (e.target.closest('button,a')) return; const p = this.pick(e);
       this.drag = this.movable && this.me && Geo.dist(p, this.me) < this.mpp * 30 ? 'me' : 'target';
       this.start = [e.clientX, e.clientY]; try { box.setPointerCapture(e.pointerId); } catch (x) { /* already released */ } });
     box.addEventListener('pointermove', e => { if (this.drag !== 'me') return; this.onMe(this.pick(e)); });
     box.addEventListener('pointerup', e => { if (this.drag === 'target' && Math.hypot(e.clientX - this.start[0], e.clientY - this.start[1]) < 12) this.onTarget(this.pick(e)); this.drag = null; });
+    // No photo (no signal, or the month's allowance used up): show the drawn map and try the photo again in a minute.
+    box.addEventListener('error', e => { if (e.target.tagName !== 'image' || this.off > Date.now()) return; this.off = Date.now() + 6e4; this.again && this.again(); }, true);
     box.addEventListener('pointercancel', () => { this.drag = null; });
   }
   pick(e) { const r = this.box.getBoundingClientRect(), u = this.cx + (e.clientX - r.left - r.width / 2) * this.mpp, v = this.cy + (e.clientY - r.top - r.height / 2) * this.mpp;
     const c = Math.cos(-this.rot), s = Math.sin(-this.rot); return [u * c - v * s, -(u * s + v * c)]; }
+  get photo() { return !!this.token && !(this.off > Date.now()); }
+  // Mapbox Static Tiles: free accounts get 20,000 a month. Each is 1024 pixels wide, so few are needed.
   tiles(hw, hh, c) {
-    const z = this.zoom ? 19 : 17, n = 2 ** z, R = Math.hypot(hw, hh), rad = Math.PI / 180;
+    const z = this.zoom ? 18 : 16, n = 2 ** z, R = Math.hypot(hw, hh), rad = Math.PI / 180;
     const tx = lon => (lon + 180) / 360 * n, ty = lat => (1 - Math.asinh(Math.tan(lat * rad)) / Math.PI) / 2 * n;
     const lon = x => x / n * 360 - 180, lat = y => Math.atan(Math.sinh(Math.PI * (1 - 2 * y / n))) / rad;
     const [la0, lo0] = Geo.toLL(c[0] - R, c[1] - R), [la1, lo1] = Geo.toLL(c[0] + R, c[1] + R); let s = '';
@@ -46,7 +50,7 @@ window.HoleMap = class {
       const a = Geo.toXY(lat(y), lon(x)), b = Geo.toXY(lat(y + 1), lon(x + 1)), m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], h = (b[0] - a[0]) * .71;
       const q = Math.cos(this.rot), w = Math.sin(this.rot), u = m[0] * q + m[1] * w - this.cx, v = m[0] * w - m[1] * q - this.cy;
       if (Math.abs(u) > hw + h || Math.abs(v) > hh + h) continue;
-      s += `<image href="https://api.mapbox.com/v4/mapbox.satellite/${z}/${x}/${y}@2x.jpg80?access_token=${encodeURIComponent(this.token)}" x="${a[0]}" y="${-a[1]}" width="${b[0] - a[0] + .3}" height="${a[1] - b[1] + .3}" preserveAspectRatio="none"/>`; }
+      s += `<image href="https://api.mapbox.com/styles/v1/mapbox/satellite-v9/tiles/512/${z}/${x}/${y}@2x?access_token=${encodeURIComponent(this.token)}" x="${a[0]}" y="${-a[1]}" width="${b[0] - a[0] + .3}" height="${a[1] - b[1] + .3}" preserveAspectRatio="none"/>`; }
     return s;
   }
   draw({ hole, me, target, movable, trail }) {
@@ -71,10 +75,13 @@ window.HoleMap = class {
     const path = me ? (target ? [me, target, G] : [me, G]) : [];
     let over = ''; if (me && target) { const near = p => R(p)[0] > this.cx + hw - 75 * u ? -75 : 14; over = tag(target, Geo.yards(me, target) + '', near(target)) + tag([(target[0] + G[0]) / 2, (target[1] + G[1]) / 2], Geo.yards(target, G) + '', near(G)); }
     const fl = R(G);
-    this.box.querySelector('svg').outerHTML = `<svg viewBox="${this.cx - hw} ${this.cy - hh} ${hw * 2} ${hh * 2}" aria-label="Map of hole ${hole.n}" role="img" class="${this.token ? 'sat' : 'art'}">
-      <g transform="rotate(${deg})">${this.token ? this.tiles(hw, hh, mid) + ell(hole, 'ring') : art()}
+    const sat = this.photo, vb = `${this.cx - hw} ${this.cy - hh} ${hw * 2} ${hh * 2}`, spin = `transform="rotate(${deg})"`;
+    const base = sat ? this.tiles(hw, hh, mid) + ell(hole, 'ring') : art(), key = hole.n + vb + base;
+    // Only the base needs the photo, so leave it alone unless the view has changed. That stops it flickering as you walk.
+    if (key !== this.key) { this.key = key; this.box.querySelector('svg').outerHTML = `<svg viewBox="${vb}" aria-label="Map of hole ${hole.n}" role="img" class="${sat ? 'sat' : 'art'}"><g ${spin}>${base}</g><g class="over"></g></svg>`; }
+    this.box.querySelector('.over').innerHTML = `<g ${spin}>
       ${path.length ? `<polyline points="${poly(path)}" class="aim" style="stroke-width:${2.5 * u};stroke-dasharray:${7 * u} ${5 * u}"/>` : ''}
       ${target ? dot(target, 9, 'target') + dot(target, 2, 'pip') : ''}${me ? dot(me, 17, 'halo') + dot(me, 8, 'me') : ''}</g>
-      <g transform="translate(${fl[0]} ${fl[1]}) scale(${u})"><path d="M0 0V-26" class="pole"/><path d="M0 -26L14 -21L0 -16Z" class="flag"/></g>${over}</svg>`;
+      <g transform="translate(${fl[0]} ${fl[1]}) scale(${u})"><path d="M0 0V-26" class="pole"/><path d="M0 -26L14 -21L0 -16Z" class="flag"/></g>${over}`;
   }
 };

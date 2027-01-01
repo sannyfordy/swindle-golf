@@ -134,8 +134,8 @@
     if (S.tab === 'hole' && map) { paint(); cards(); return; } if (S.tab === 'more' || S.tab === 'caddy') return; const b = $('.body'), y = b.scrollTop; round(); $('.body').scrollTop = y; }
 
   function holeTab() {
-    $('.body').innerHTML = `<div class="holeview"><div class="map"><svg></svg><div class="dists"></div><div class="ctl"><button data-a="zoom"></button><button data-a="fix">Green's wrong</button></div><div class="haz" hidden></div><div class="gps"></div></div><div class="says"></div><div class="shots"></div><div class="scores"></div></div>`;
-    map = new HoleMap($('.map'), cfg.mapboxToken, p => { if (moving) { setFix(p); return; } target = p; paint(); }, p => { seat = p; paint(); });
+    $('.body').innerHTML = `<div class="holeview"><div class="map"><svg></svg><div class="dists"></div><div class="ctl"><button data-a="zoom"></button><button data-a="fix">Green's wrong</button></div><div class="haz" hidden></div><div class="foot"><div class="credit" hidden><a href="https://www.mapbox.com/" target="_blank" rel="noopener" class="mb" aria-label="Mapbox"></a><a href="https://www.mapbox.com/about/maps/" target="_blank" rel="noopener">© Mapbox</a> <a href="https://www.maxar.com/" target="_blank" rel="noopener">© Maxar</a></div><div class="gps"></div></div></div><div class="says"></div><div class="shots"></div><div class="scores"></div></div>`;
+    map = new HoleMap($('.map'), cfg.mapboxToken, p => { if (moving) { setFix(p); return; } target = p; paint(); }, p => { seat = p; paint(); }); map.again = paint;
     cards(); paint();
   }
   function paint() {
@@ -147,10 +147,10 @@
     $('[data-a=zoom]').textContent = map.zoom ? 'Whole hole' : 'Zoom green'; $('[data-a=fix]').textContent = moving ? 'Cancel' : "Green's wrong";
     const hz = Geo.ahead(h, me), m = S.me[0], drive = bag().Driver || Math.max(...Object.values(bag()), 0);
     $('.haz').hidden = !hz.length || map.zoom; $('.haz').innerHTML = hz.slice(0, 3).map(z => `${z.kind[0].toUpperCase() + z.kind.slice(1)} ${z.yards}`).join('<br>');
-    const credit = map.token ? ' © Mapbox © Maxar' : '';
+    $('.credit').hidden = !map.photo;
     $('.gps').textContent = (moving ? 'Tap the middle of the green. It changes for everyone in the round.' : on ? (Date.now() - gps.t > 30000 || gpsErr ? 'GPS has gone quiet. Distances may be old.' : `GPS good to about ${gps.acc} yards. Tap the map to measure.`)
       : !store.live && !(gps && !gpsErr) ? 'Demo: drag the blue dot to walk about. Tap the map to measure.' : gps && !gpsErr ? "You're not at the course. Drag the blue dot to try it out." : gpsErr === 'denied' ? 'Location is blocked, so drag the blue dot. Allow location for this site in your phone settings.' : gpsErr === 'lost' ? 'Waiting for GPS. Drag the blue dot meanwhile.' : gpsErr === 'none' ? 'No GPS here. Drag the blue dot to try it out.' : 'Finding you. Drag the blue dot meanwhile.')
-      + (h.unsure && !moving ? ` Not checked: ${h.unsure}` : '') + (offline ? ' No signal: scores are saved here and will send later.' : '') + credit;
+      + (h.unsure && !moving ? ` Not checked: ${h.unsure}` : '') + (offline ? ' No signal: scores are saved here and will send later.' : '');
     const ex = Scoring.shots(m.hcp, h.si), atTee = Geo.dist(me, h.line[0]) < 40, v = { y: d.mid, c: m.hcp, x: ex === 1 ? 'a shot' : ex + ' shots' }, k = h.n + m.id + Math.floor(d.mid / 30);
     const want = target ? Geo.yards(me, target) : d.mid, c = S.quali || d.on ? null : Caddy.pick(bag(), want, atTee), z = hz.find(z => z.yards > drive - 15); club = c && c.c;
     let joke = '';

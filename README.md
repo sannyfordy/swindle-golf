@@ -10,7 +10,9 @@ With `config.js` empty it is a demo: made-up players, nothing leaves the phone. 
    Copy the project URL and publishable key into `config.js`.
    A database made before version 2 needs `upgrade-2.sql` run once instead.
    Free projects pause after about a week without use, so open the app the day before a round.
-2. **Satellite photo (optional):** put a Mapbox public token (`pk...`) in `config.js`. Without it the app draws its own map.
+2. **Satellite photo (optional):** put a Mapbox public token (`pk...`) in `config.js`. Without it, or if a photo fails to load, the app draws its own map.
+   The app uses the Static Tiles API. A Mapbox account with no card gets 20,000 tiles a month, roughly 60 a player a round (an estimate).
+   Mapbox asks for a standard account before production use.
 3. **Hosting:** put these files in a public GitHub repository and turn on Pages. GPS needs the https address Pages gives.
 
 ## What to know
